@@ -33,7 +33,7 @@ Nhold = round(TsAgent/TsPlant);
 % Initial condition and reference
 % =========================================
 
-x = [35;25;30];
+x = [0;0;0];
 
 r1 = 25;
 r2 = 15;
