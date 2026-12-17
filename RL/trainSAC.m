@@ -3,34 +3,45 @@ clc;
 close all;
 
 %% ========================================
-% Observation specification
+% Observation space
 % =========================================
 
 obsInfo = rlNumericSpec([6 1]);
 
-obsInfo.Name = "Normalized tank states and tracking errors";
+obsInfo.Name = ...
+    "Normalized tank states and tracking errors";
 
 %% ========================================
-% Action specification
+% Action space
 % =========================================
 
-actInfo = rlNumericSpec([2 1], LowerLimit=[-1;-1], UpperLimit=[1;1]);
+actInfo = rlNumericSpec([2 1], ...
+    LowerLimit=[-1;-1], ...
+    UpperLimit=[1;1]);
 
 actInfo.Name = "Normalized pump commands";
 
 %% ========================================
-% Create environment
+% Create RL environment
 % =========================================
 
-env = rlFunctionEnv(obsInfo, actInfo, @stepFunction, @resetFunction);
+env = rlFunctionEnv( ...
+    obsInfo, ...
+    actInfo, ...
+    @stepFunction, ...
+    @resetFunction);
 
 disp("RL environment created.");
 
+validateEnvironment(env);
+
+disp("Environment validation successful.");
+
 %% ========================================
-% Create a NEW SAC agent
+% Create SAC agent
 % =========================================
 
-agent = rlSACAgent(obsInfo, actInfo);
+agent = rlSACAgent(obsInfo,actInfo);
 
 disp("New SAC agent created.");
 
@@ -44,41 +55,43 @@ Tf = 200;
 
 maxSteps = round(Tf/TsAgent);
 
-fprintf( ...
-    "Episode duration: %.1f s\n", Tf);
+agent.AgentOptions.SampleTime = TsAgent;
 
-fprintf("RL sample time: %.2f s\n", TsAgent);
+fprintf("Episode duration: %.1f s\n",Tf);
 
-fprintf("Steps per episode: %d\n", maxSteps);
+fprintf("RL sample time: %.2f s\n",TsAgent);
+
+fprintf("Steps per episode: %d\n",maxSteps);
 
 %% ========================================
 % Training options
 % =========================================
 
 trainOpts = rlTrainingOptions( ...
-    MaxEpisodes=500, ...
+    MaxEpisodes=300, ...
     MaxStepsPerEpisode=maxSteps, ...
     ScoreAveragingWindowLength=20, ...
     Verbose=true, ...
     Plots="training-progress");
 
 %% ========================================
-% Train
+% Train SAC agent
 % =========================================
 
-trainingStats = train( ...
-    agent, ...
-    env, ...
-    trainOpts);
+trainingStats = train(agent,env,trainOpts);
 
 %% ========================================
-% Save controller
+% Disable exploration for deployment
 % =========================================
 
-save("trainedSAC_realSmooth.mat", ...
-    "agent", ...
-    "trainingStats");
+agent.UseExplorationPolicy = false;
+
+%% ========================================
+% Save trained agent
+% =========================================
+
+save("trainedSAC.mat","agent","trainingStats");
 
 disp("Training finished.");
 
-disp("Saved as trainedSAC_realSmooth.mat");
+disp("Saved as trainedSAC.mat");

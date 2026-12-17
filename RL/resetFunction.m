@@ -1,20 +1,23 @@
 function [InitialObservation, LoggedSignals] = resetFunction()
 
 %% ========================================
+% Real calibrated parameters
+% =========================================
+
+az = [0.4191 0.7860 0.4639];
+
+%% ========================================
 % Random initial state
 %
 % Requirements:
 %   10 <= h2 < h3 < h1 <= 50
 %   h1 - h2 <= 10
-%% ========================================
+% =========================================
 
-% Lowest level h2
-h2 = 10 + 30*rand;          % 10 ~ 40
+h2 = 10 + 30*rand;
 
-% Total spread between h1 and h2
-gapH = 2 + 8*rand;          % 2 ~ 10
+gapH = 2 + 8*rand;
 
-% h3 lies between h2 and h1
 fractionH = 0.2 + 0.6*rand;
 
 h3 = h2 + fractionH*gapH;
@@ -27,24 +30,23 @@ x0 = [
 ];
 
 %% ========================================
-% Random reference
+% Random physically feasible reference
 %
-% Same requirements:
-%   10 <= r2 < r3 < r1 <= 50
-%   r1 - r2 <= 10
-%% ========================================
+% r1 and r2 are randomly generated.
+% r3 is calculated from the steady-state
+% flow balance of tank 3.
+% =========================================
 
-% Lowest reference r2
-r2 = 10 + 30*rand;          % 10 ~ 40
+r2 = 10 + 30*rand;
 
-% Total spread
-gapR = 2 + 8*rand;          % 2 ~ 10
+gapR = 2 + 8*rand;
 
-% r3 lies between r2 and r1
-fractionR = 0.2 + 0.6*rand;
-
-r3 = r2 + fractionR*gapR;
 r1 = r2 + gapR;
+
+%% Steady-state equilibrium of tank 3
+
+r3 = (az(1)^2*r1 + az(3)^2*r2) ...
+   / (az(1)^2 + az(3)^2);
 
 ref = [
     r1;
@@ -54,20 +56,21 @@ ref = [
 
 %% ========================================
 % Store
-%% ========================================
+% =========================================
 
 LoggedSignals.State = x0;
+
 LoggedSignals.Reference = ref;
 
 %% ========================================
 % Initial tracking error
-%% ========================================
+% =========================================
 
 e0 = ref - x0;
 
 %% ========================================
 % Observation
-%% ========================================
+% =========================================
 
 InitialObservation = [
     x0/60;

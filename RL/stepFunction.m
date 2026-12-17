@@ -14,8 +14,6 @@ Qmax = 85.0;
 % =========================================
 
 TsPlant = 0.05;
-
-% RL action held for 2 seconds
 TsAgent = 2.0;
 
 Nsub = round(TsAgent/TsPlant);
@@ -56,10 +54,7 @@ xNext = x;
 
 for i = 1:Nsub
 
-    xNext = tankEnvironment( ...
-        xNext, ...
-        u, ...
-        az);
+    xNext = tankEnvironment(xNext,u,az);
 
 end
 
@@ -73,43 +68,54 @@ eNew = ref - xNext;
 % 5. Normalized errors
 % =========================================
 
-% Error scale
 errorScale = 20;
+
+alpha = 1.0;
 
 eOldNorm = eOld/errorScale;
 eNewNorm = eNew/errorScale;
 
 %% ========================================
-% 6. Absolute tracking cost
+% 6. Combined tracking cost
 %
-% Small near reference
-% Large far from reference
+% Quadratic error + absolute error
 % =========================================
 
-trackingCost = sum(eNewNorm.^2);
+oldCost = sum(eOldNorm.^2 ...
+            + alpha*abs(eOldNorm));
+
+newCost = sum(eNewNorm.^2 ...
+            + alpha*abs(eNewNorm));
+
+trackingCost = newCost;
 
 %% ========================================
 % 7. Progress reward
-%
-% Positive if error becomes smaller
-% Negative if error becomes larger
 % =========================================
-
-oldCost = sum(eOldNorm.^2);
-newCost = sum(eNewNorm.^2);
 
 progressReward = oldCost - newCost;
 
 %% ========================================
-% 8. Near-reference bonus
-%% =========================================
+% 8. Multi-level target bonus
+% =========================================
 
-absError = abs(eNew);
+maxError = max(abs(eNew));
 
-% Bonus if ALL tank errors are within 1 cm
-if all(absError < 1.0)
+if maxError < 0.3
+
+    targetBonus = 7.0;
+
+elseif maxError < 0.5
+
+    targetBonus = 4.0;
+
+elseif maxError < 1.0
 
     targetBonus = 2.0;
+
+elseif maxError < 2.0
+
+    targetBonus = 1.0;
 
 else
 
@@ -117,19 +123,13 @@ else
 
 end
 
-% Larger bonus if extremely close
-if all(absError < 0.25)
-
-    targetBonus = targetBonus + 5.0;
-
-end
-
 %% ========================================
 % 9. Total reward
 %
+% Tracking + Progress + Multi-level bonus
 % NO pump penalty
 % NO delta-u penalty
-%% =========================================
+% =========================================
 
 lambdaTracking = 10;
 lambdaProgress = 50;
@@ -141,7 +141,7 @@ Reward = ...
 
 %% ========================================
 % 10. Next observation
-%% =========================================
+% =========================================
 
 NextObservation = [
     xNext/60;
@@ -150,17 +150,15 @@ NextObservation = [
 
 %% ========================================
 % 11. Save new state
-%% =========================================
+% =========================================
 
 LoggedSignals.State = xNext;
 
-%% PreviousAction is not needed anymore,
-% but keeping it does no harm.
 LoggedSignals.PreviousAction = u;
 
 %% ========================================
 % 12. Safety termination
-%% =========================================
+% =========================================
 
 IsDone = ...
        any(xNext > 60) ...
